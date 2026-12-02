@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Training Execution & Analytics Dashboard</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #F8FAFC;
+        }
+        .navy-bg { background-color: #0F172A; }
+        .electric-bg { background-color: #2563EB; }
+        .electric-text { color: #2563EB; }
+    </style>
+</head>
+<body class="text-slate-800">
+
+    <!-- Navbar -->
+    <nav class="navy-bg text-white shadow-lg sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16 items-center">
+                <div class="flex items-center space-x-3">
+                    <div class="p-2 bg-blue-600 rounded-lg">
+                        <i data-lucide="graduation-cap" class="w-6 h-6 text-white"></i>
+                    </div>
+                    <div>
+                        <h1 class="font-bold text-lg tracking-tight">Training Tracker & Analytics</h1>
+                        <p class="text-xs text-slate-400">HR Development & Learning Management</p>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-2">
+                    <button onclick="exportToCSV()" class="flex items-center space-x-1 bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 rounded-lg text-xs font-medium transition">
+                        <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                        <span>Export Excel (CSV)</span>
+                    </button>
+                    <button onclick="backupJSON()" class="flex items-center space-x-1 bg-slate-700 hover:bg-slate-600 text-white px-3 py-2 rounded-lg text-xs font-medium transition" title="Download Backup Data">
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Backup</span>
+                    </button>
+                    <label class="flex items-center space-x-1 bg-slate-700 hover:bg-slate-600 text-white px-3 py-2 rounded-lg text-xs font-medium transition cursor-pointer" title="Restore Data">
+                        <i data-lucide="upload" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Restore</span>
+                        <input type="file" id="restoreInput" accept=".json" class="hidden" onchange="restoreJSON(event)">
+                    </label>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Container -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- Filter Periode Waktu -->
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div class="flex items-center space-x-2">
+                <i data-lucide="calendar-range" class="w-5 h-5 text-blue-600"></i>
+                <span class="font-semibold text-sm text-slate-700">Filter Periode Laporan:</span>
+            </div>
+            
+            <div class="flex flex-wrap items-center gap-2">
+                <button onclick="setPeriod('all')" id="btn-all" class="period-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white transition">Semua Waktu</button>
+                <button onclick="setPeriod('day')" id="btn-day" class="period-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">Harian</button>
+                <button onclick="setPeriod('week')" id="btn-week" class="period-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">Mingguan</button>
+                <button onclick="setPeriod('month')" id="btn-month" class="period-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">Bulanan</button>
+                <button onclick="setPeriod('year')" id="btn-year" class="period-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">Tahunan</button>
+                
+                <!-- Dynamic Date Picker -->
+                <div id="dateFilterContainer" class="hidden flex items-center space-x-2 ml-2">
+                    <input type="date" id="filterDate" onchange="applyFilters()" class="border border-slate-300 rounded-lg px-2.5 py-1 text-xs focus:ring-2 focus:ring-blue-500 outline-none">
+                    <input type="week" id="filterWeek" onchange="applyFilters()" class="hidden border border-slate-300 rounded-lg px-2.5 py-1 text-xs focus:ring-2 focus:ring-blue-500 outline-none">
+                    <input type="month" id="filterMonth" onchange="applyFilters()" class="hidden border border-slate-300 rounded-lg px-2.5 py-1 text-xs focus:ring-2 focus:ring-blue-500 outline-none">
+                    <select id="filterYear" onchange="applyFilters()" class="hidden border border-slate-300 rounded-lg px-2.5 py-1 text-xs focus:ring-2 focus:ring-blue-500 outline-none"></select>
+                </div>
+            </div>
+        </div>
+
+        <!-- KPI Summary Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-500 uppercase">Total Sesi / Peserta</p>
+                    <h3 id="kpiTotalSessions" class="text-2xl font-bold text-slate-900 mt-1">0</h3>
+                </div>
+                <div class="p-3 bg-blue-50 text-blue-600 rounded-xl">
+                    <i data-lucide="users" class="w-6 h-6"></i>
+                </div>
+            </div>
+
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-500 uppercase">Total Jam Training</p>
+                    <h3 id="kpiTotalHours" class="text-2xl font-bold text-slate-900 mt-1">0 Jam</h3>
+                </div>
+                <div class="p-3 bg-indigo-50 text-indigo-600 rounded-xl">
+                    <i data-lucide="clock" class="w-6 h-6"></i>
+                </div>
+            </div>
+
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-500 uppercase">Judul Training Unik</p>
+                    <h3 id="kpiUniqueTrainings" class="text-2xl font-bold text-slate-900 mt-1">0</h3>
+                </div>
+                <div class="p-3 bg-emerald-50 text-emerald-600 rounded-xl">
+                    <i data-lucide="book-open" class="w-6 h-6"></i>
+                </div>
+            </div>
+
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-500 uppercase">Rata-rata Skor</p>
+                    <h3 id="kpiAvgScore" class="text-2xl font-bold text-slate-900 mt-1">0</h3>
+                </div>
+                <div class="p-3 bg-amber-50 text-amber-600 rounded-xl">
+                    <i data-lucide="award" class="w-6 h-6"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <div class="border-b border-slate-200">
+            <nav class="flex space-x-6 overflow-x-auto" aria-label="Tabs">
+                <button onclick="switchTab('input')" id="tab-input" class="tab-btn border-b-2 border-blue-600 py-3 px-1 text-sm font-semibold text-blue-600 whitespace-nowrap flex items-center space-x-2">
+                    <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                    <span>Input & Log Data</span>
+                </button>
+                <button onclick="switchTab('individu')" id="tab-individu" class="tab-btn border-b-2 border-transparent py-3 px-1 text-sm font-medium text-slate-500 hover:text-slate-700 whitespace-nowrap flex items-center space-x-2">
+                    <i data-lucide="user-check" class="w-4 h-4"></i>
+                    <span>Report per Individu</span>
+                </button>
+                <button onclick="switchTab('training')" id="tab-training" class="tab-btn border-b-2 border-transparent py-3 px-1 text-sm font-medium text-slate-500 hover:text-slate-700 whitespace-nowrap flex items-center space-x-2">
+                    <i data-lucide="layers" class="w-4 h-4"></i>
+                    <span>Report per Training</span>
+                </button>
+                <button onclick="switchTab('analytics')" id="tab-analytics" class="tab-btn border-b-2 border-transparent py-3 px-1 text-sm font-medium text-slate-500 hover:text-slate-700 whitespace-nowrap flex items-center space-x-2">
+                    <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+                    <span>Grafik & Trend</span>
+                </button>
+            </nav>
+        </div>
+
+        <!-- TAB 1: INPUT & LOG DATA -->
+        <div id="view-input" class="tab-view grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Form Input -->
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 h-fit">
+                <h2 class="font-bold text-base text-slate-900 mb-4 flex items-center space-x-2">
+                    <i data-lucide="edit-3" class="w-4 h-4 text-blue-600"></i>
+                    <span>Catat Pelaksanaan Training</span>
+                </h2>
+                <form id="trainingForm" onsubmit="addTrainingRecord(event)" class="space-y-3.5">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Tanggal Pelaksanaan *</label>
+                        <input type="date" id="inputDate" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Karyawan / Peserta *</label>
+                        <input type="text" id="inputEmployee" list="employeeSuggestions" placeholder="Contoh: Budi Santoso" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                        <datalist id="employeeSuggestions"></datalist>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Departemen / Unit *</label>
+                            <input type="text" id="inputDept" placeholder="Contoh: Production" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Kategori</label>
+                            <select id="inputCategory" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                                <option value="Technical / Hard Skill">Technical / Hard Skill</option>
+                                <option value="Soft Skill / Leadership">Soft Skill / Leadership</option>
+                                <option value="Mandatory / HSE / ISO">Mandatory / HSE / ISO</option>
+                                <option value="Onboarding">Onboarding</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Judul Materi Training *</label>
+                        <input type="text" id="inputTitle" list="trainingSuggestions" placeholder="Contoh: Kaizen & 5R Dasar" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                        <datalist id="trainingSuggestions"></datalist>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Durasi (Jam) *</label>
+                            <input type="number" id="inputHours" step="0.5" min="0.5" placeholder="2" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Skor Evaluasi (0-100)</label>
+                            <input type="number" id="inputScore" min="0" max="100" placeholder="85" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Status Kelulusan</label>
+                        <select id="inputStatus" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                            <option value="Lulus / Selesai">Lulus / Selesai</option>
+                            <option value="Remedial">Remedial</option>
+                            <option value="Tidak Hadir">Tidak Hadir</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-lg text-sm transition shadow-sm flex items-center justify-center space-x-2">
+                        <i data-lucide="save" class="w-4 h-4"></i>
+                        <span>Simpan Data Training</span>
+                    </button>
+                </form>
+            </div>
+
+            <!-- Tabel Log Data -->
+            <div class="lg:col-span-2 bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                    <h2 class="font-bold text-base text-slate-900">Log Pelaksanaan Training</h2>
+                    <div class="flex items-center space-x-2">
+                        <input type="text" id="searchLog" onkeyup="renderAll()" placeholder="Cari nama / materi..." class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs focus:ring-2 focus:ring-blue-500 outline-none">
+                        <button onclick="loadSampleData()" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1.5 rounded-lg font-medium transition">
+                            + Data Contoh
+                        </button>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase bg-slate-50">
+                                <th class="py-3 px-3">Tanggal</th>
+                                <th class="py-3 px-3">Karyawan</th>
+                                <th class="py-3 px-3">Judul Training</th>
+                                <th class="py-3 px-3 text-center">Jam</th>
+                                <th class="py-3 px-3 text-center">Skor</th>
+                                <th class="py-3 px-3 text-center">Status</th>
+                                <th class="py-3 px-3 text-right">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="logTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 2: REPORT PER INDIVIDU -->
+        <div id="view-individu" class="tab-view hidden bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                <div>
+                    <h2 class="font-bold text-base text-slate-900">Rekapitulasi Training per Individu</h2>
+                    <p class="text-xs text-slate-500">Akumulasi jam belajar, jumlah training diikuti, dan rata-rata nilai tiap karyawan.</p>
+                </div>
+                <input type="text" id="searchIndividu" onkeyup="renderIndividuReport()" placeholder="Filter nama karyawan..." class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs focus:ring-2 focus:ring-blue-500 outline-none">
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase bg-slate-50">
+                            <th class="py-3 px-4">Nama Karyawan</th>
+                            <th class="py-3 px-4">Departemen</th>
+                            <th class="py-3 px-4 text-center">Jumlah Training</th>
+                            <th class="py-3 px-4 text-center">Total Jam Belajar</th>
+                            <th class="py-3 px-4 text-center">Rata-rata Skor</th>
+                            <th class="py-3 px-4">Daftar Materi yang Diikuti</th>
+                        </tr>
+                    </thead>
+                    <tbody id="individuTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAB 3: REPORT PER TRAINING -->
+        <div id="view-training" class="tab-view hidden bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                <div>
+                    <h2 class="font-bold text-base text-slate-900">Rekapitulasi per Judul Training</h2>
+                    <p class="text-xs text-slate-500">Evaluasi jumlah peserta, total jam pelaksanaan, dan tingkat kelulusan per materi.</p>
+                </div>
+                <input type="text" id="searchTraining" onkeyup="renderTrainingReport()" placeholder="Filter judul training..." class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs focus:ring-2 focus:ring-blue-500 outline-none">
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase bg-slate-50">
+                            <th class="py-3 px-4">Judul Materi Training</th>
+                            <th class="py-3 px-4">Kategori</th>
+                            <th class="py-3 px-4 text-center">Total Peserta</th>
+                            <th class="py-3 px-4 text-center">Total Man-Hours</th>
+                            <th class="py-3 px-4 text-center">Rata-rata Skor</th>
+                            <th class="py-3 px-4 text-center">Tingkat Kelulusan</th>
+                        </tr>
+                    </thead>
+                    <tbody id="trainingReportTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAB 4: ANALYTICS & CHARTS -->
+        <div id="view-analytics" class="tab-view hidden grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+                <h3 class="font-bold text-sm text-slate-800 mb-4">Trend Total Jam Training per Bulan</h3>
+                <canvas id="monthlyChart" height="220"></canvas>
+            </div>
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+                <h3 class="font-bold text-sm text-slate-800 mb-4">Distribusi Kategori Training (Jam)</h3>
+                <canvas id="categoryChart" height="220"></canvas>
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        // State & Storage
+        let records = JSON.parse(localStorage.getItem('training_records_v1')) || [];
+        let currentPeriod = 'all';
+        let monthlyChartInstance = null;
+        let categoryChartInstance = null;
+
+        // Initialize App
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            initDateDefaults();
+            renderAll();
+        });
+
+        function initDateDefaults() {
+            const today = new Date();
+            const yyyy = today.getFullYear();
+            const mm = String(today.getMonth() + 1).padStart(2, '0');
+            const dd = String(today.getDate()).padStart(2, '0');
+
+            document.getElementById('inputDate').value = `${yyyy}-${mm}-${dd}`;
+            document.getElementById('filterDate').value = `${yyyy}-${mm}-${dd}`;
+            document.getElementById('filterMonth').value = `${yyyy}-${mm}`;
+
+            // Populate year dropdown
+            const yearSelect = document.getElementById('filterYear');
+            for (let y = yyyy + 1; y >= yyyy - 5; y--) {
+                const opt = document.createElement('option');
+                opt.value = y;
+                opt.textContent = y;
+                if (y === yyyy) opt.selected = true;
+                yearSelect.appendChild(opt);
+            }
+
+            // Set current ISO week
+            document.getElementById('filterWeek').value = getISOWeekString(today);
+        }
+
+        function getISOWeekString(date) {
+            const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+            const dayNum = d.getUTCDay() || 7;
+            d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+            const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+            const weekNo = Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+            return `${d.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
+        }
+
+        // Period Filter Logic
+        function setPeriod(period) {
+            currentPeriod = period;
+            document.querySelectorAll('.period-btn').forEach(btn => {
+                btn.classList.remove('bg-blue-600', 'text-white');
+                btn.classList.add('bg-slate-100', 'text-slate-600');
+            });
+            const activeBtn = document.getElementById(`btn-${period}`);
+            activeBtn.classList.remove('bg-slate-100', 'text-slate-600');
+            activeBtn.classList.add('bg-blue-600', 'text-white');
+
+            const container = document.getElementById('dateFilterContainer');
+            const fDate = document.getElementById('filterDate');
+            const fWeek = document.getElementById('filterWeek');
+            const fMonth = document.getElementById('filterMonth');
+            const fYear = document.getElementById('filterYear');
+
+            [fDate, fWeek, fMonth, fYear].forEach(el => el.classList.add('hidden'));
+
+            if (period === 'all') {
+                container.classList.add('hidden');
+            } else {
+                container.classList.remove('hidden');
+                if (period === 'day') fDate.classList.remove('hidden');
+                if (period === 'week') fWeek.classList.remove('hidden');
+                if (period === 'month') fMonth.classList.remove('hidden');
+                if (period === 'year') fYear.classList.remove('hidden');
+            }
+
+            renderAll();
+        }
+
+        function applyFilters() {
+            renderAll();
+        }
+
+        function getFilteredRecords() {
+            if (currentPeriod === 'all') return records;
+
+            return records.filter(rec => {
+                if (!rec.date) return false;
+                if (currentPeriod === 'day') {
+                    return rec.date === document.getElementById('filterDate').value;
+                }
+                if (currentPeriod === 'week') {
+                    const recWeek = getISOWeekString(new Date(rec.date));
+                    return recWeek === document.getElementById('filterWeek').value;
+                }
+                if (currentPeriod === 'month') {
+                    return rec.date.startsWith(document.getElementById('filterMonth').value);
+                }
+                if (currentPeriod === 'year') {
+                    return rec.date.startsWith(document.getElementById('filterYear').value);
+                }
+                return true;
+            });
+        }
+
+        // Tab Switching
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-view').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`view-${tabName}`).classList.remove('hidden');
+
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('border-blue-600', 'text-blue-600', 'font-semibold');
+                btn.classList.add('border-transparent', 'text-slate-500', 'font-medium');
+            });
+
+            const activeTab = document.getElementById(`tab-${tabName}`);
+            activeTab.classList.remove('border-transparent', 'text-slate-500', 'font-medium');
+            activeTab.classList.add('border-blue-600', 'text-blue-600', 'font-semibold');
+
+            if (tabName === 'analytics') renderCharts();
+        }
+
+        // CRUD Operations
+        function addTrainingRecord(e) {
+            e.preventDefault();
+            const newRec = {
+                id: Date.now(),
+                date: document.getElementById('inputDate').value,
+                employee: document.getElementById('inputEmployee').value.trim(),
+                dept: document.getElementById('inputDept').value.trim(),
+                category: document.getElementById('inputCategory').value,
+                title: document.getElementById('inputTitle').value.trim(),
+                hours: parseFloat(document.getElementById('inputHours').value) || 0,
+                score: document.getElementById('inputScore').value !== '' ? parseFloat(document.getElementById('inputScore').value) : null,
+                status: document.getElementById('inputStatus').value
+            };
+
+            records.unshift(newRec);
+            saveData();
+            document.getElementById('inputEmployee').value = '';
+            document.getElementById('inputScore').value = '';
+            renderAll();
+        }
+
+        function deleteRecord(id) {
+            if (confirm('Hapus data training ini?')) {
+                records = records.filter(r => r.id !== id);
+                saveData();
+                renderAll();
+            }
+        }
+
+        function saveData() {
+            localStorage.setItem('training_records_v1', JSON.stringify(records));
+            updateDatalists();
+        }
+
+        function updateDatalists() {
+            const employees = [...new Set(records.map(r => r.employee))];
+            const titles = [...new Set(records.map(r => r.title))];
+
+            document.getElementById('employeeSuggestions').innerHTML = employees.map(e => `<option value="${e}">`).join('');
+            document.getElementById('trainingSuggestions').innerHTML = titles.map(t => `<option value="${t}">`).join('');
+        }
+
+        // Render Functions
+        function renderAll() {
+            const filtered = getFilteredRecords();
+            renderKPIs(filtered);
+            renderLogTable(filtered);
+            renderIndividuReport(filtered);
+            renderTrainingReport(filtered);
+            updateDatalists();
+            if (!document.getElementById('view-analytics').classList.contains('hidden')) {
+                renderCharts(filtered);
+            }
+        }
+
+        function renderKPIs(data) {
+            const totalSessions = data.length;
+            const totalHours = data.reduce((sum, r) => sum + r.hours, 0);
+            const uniqueTrainings = new Set(data.map(r => r.title.toLowerCase())).size;
+            
+            const scoredItems = data.filter(r => r.score !== null && !isNaN(r.score));
+            const avgScore = scoredItems.length > 0 
+                ? (scoredItems.reduce((sum, r) => sum + r.score, 0) / scoredItems.length).toFixed(1) 
+                : '-';
+
+            document.getElementById('kpiTotalSessions').textContent = totalSessions;
+            document.getElementById('kpiTotalHours').textContent = `${totalHours} Jam`;
+            document.getElementById('kpiUniqueTrainings').textContent = uniqueTrainings;
+            document.getElementById('kpiAvgScore').textContent = avgScore;
+        }
+
+        function renderLogTable(data) {
+            const query = document.getElementById('searchLog').value.toLowerCase();
+            const filtered = data.filter(r => 
+                r.employee.toLowerCase().includes(query) || 
+                r.title.toLowerCase().includes(query) ||
+                r.dept.toLowerCase().includes(query)
+            );
+
+            const tbody = document.getElementById('logTableBody');
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-400 text-xs">Belum ada data training pada periode ini.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(r => {
+                const badgeColor = r.status === 'Lulus / Selesai' ? 'bg-emerald-100 text-emerald-700' : 
+                                   r.status === 'Remedial' ? 'bg-amber-100 text-amber-700' : 'bg-rose-100 text-rose-700';
+                return `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="py-3 px-3 text-xs text-slate-600 whitespace-nowrap">${r.date}</td>
+                        <td class="py-3 px-3">
+                            <div class="font-semibold text-slate-800 text-xs">${r.employee}</div>
+                            <div class="text-[11px] text-slate-400">${r.dept}</div>
+                        </td>
+                        <td class="py-3 px-3">
+                            <div class="font-medium text-slate-800 text-xs">${r.title}</div>
+                            <div class="text-[11px] text-blue-600">${r.category}</div>
+                        </td>
+                        <td class="py-3 px-3 text-center text-xs font-medium">${r.hours}j</td>
+                        <td class="py-3 px-3 text-center text-xs font-semibold">${r.score !== null ? r.score : '-'}</td>
+                        <td class="py-3 px-3 text-center">
+                            <span class="px-2 py-0.5 rounded-full text-[11px] font-medium ${badgeColor}">${r.status}</span>
+                        </td>
+                        <td class="py-3 px-3 text-right">
+                            <button onclick="deleteRecord(${r.id})" class="text-slate-400 hover:text-rose-600 transition" title="Hapus">
+                                <i data-lucide="trash-2" class="w-4 h-4 inline"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        function renderIndividuReport(data = getFilteredRecords()) {
+            const query = document.getElementById('searchIndividu').value.toLowerCase();
+            const map = {};
+
+            data.forEach(r => {
+                const key = r.employee.toLowerCase();
+                if (!map[key]) {
+                    map[key] = {
+                        name: r.employee,
+                        dept: r.dept,
+                        count: 0,
+                        hours: 0,
+                        scores: [],
+                        titles: []
+                    };
+                }
+                map[key].count += 1;
+                map[key].hours += r.hours;
+                if (r.score !== null && !isNaN(r.score)) map[key].scores.push(r.score);
+                if (!map[key].titles.includes(r.title)) map[key].titles.push(r.title);
+            });
+
+            const list = Object.values(map).filter(item => 
+                item.name.toLowerCase().includes(query) || item.dept.toLowerCase().includes(query)
+            ).sort((a, b) => b.hours - a.hours);
+
+            const tbody = document.getElementById('individuTableBody');
+            if (list.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400 text-xs">Tidak ada data individu.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = list.map(emp => {
+                const avg = emp.scores.length ? (emp.scores.reduce((a, b) => a + b, 0) / emp.scores.length).toFixed(1) : '-';
+                return `
+                    <tr class="hover:bg-slate-50">
+                        <td class="py-3 px-4 font-semibold text-slate-800 text-xs">${emp.name}</td>
+                        <td class="py-3 px-4 text-xs text-slate-600">${emp.dept}</td>
+                        <td class="py-3 px-4 text-center text-xs font-bold text-blue-600">${emp.count} Sesi</td>
+                        <td class="py-3 px-4 text-center text-xs font-bold text-slate-800">${emp.hours} Jam</td>
+                        <td class="py-3 px-4 text-center text-xs font-semibold">${avg}</td>
+                        <td class="py-3 px-4 text-xs text-slate-600">
+                            <div class="flex flex-wrap gap-1">
+                                ${emp.titles.map(t => `<span class="bg-slate-100 px-2 py-0.5 rounded text-[11px]">${t}</span>`).join('')}
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function renderTrainingReport(data = getFilteredRecords()) {
+            const query = document.getElementById('searchTraining').value.toLowerCase();
+            const map = {};
+
+            data.forEach(r => {
+                const key = r.title.toLowerCase();
+                if (!map[key]) {
+                    map[key] = {
+                        title: r.title,
+                        category: r.category,
+                        participants: 0,
+                        hours: 0,
+                        scores: [],
+                        passed: 0
+                    };
+                }
+                map[key].participants += 1;
+                map[key].hours += r.hours;
+                if (r.score !== null && !isNaN(r.score)) map[key].scores.push(r.score);
+                if (r.status === 'Lulus / Selesai') map[key].passed += 1;
+            });
+
+            const list = Object.values(map).filter(item => 
+                item.title.toLowerCase().includes(query)
+            ).sort((a, b) => b.participants - a.participants);
+
+            const tbody = document.getElementById('trainingReportTableBody');
+            if (list.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400 text-xs">Tidak ada data materi training.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = list.map(tr => {
+                const avg = tr.scores.length ? (tr.scores.reduce((a, b) => a + b, 0) / tr.scores.length).toFixed(1) : '-';
+                const passRate = Math.round((tr.passed / tr.participants) * 100);
+                return `
+                    <tr class="hover:bg-slate-50">
+                        <td class="py-3 px-4 font-semibold text-slate-800 text-xs">${tr.title}</td>
+                        <td class="py-3 px-4 text-xs text-blue-600">${tr.category}</td>
+                        <td class="py-3 px-4 text-center text-xs font-bold text-slate-800">${tr.participants} Orang</td>
+                        <td class="py-3 px-4 text-center text-xs font-semibold">${tr.hours} Jam</td>
+                        <td class="py-3 px-4 text-center text-xs font-semibold">${avg}</td>
+                        <td class="py-3 px-4 text-center">
+                            <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${passRate >= 80 ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">
+                                ${passRate}% (${tr.passed}/${tr.participants})
+                            </span>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // Charts
+        function renderCharts(data = getFilteredRecords()) {
+            // Monthly Hours Trend
+            const monthMap = {};
+            data.forEach(r => {
+                const ym = r.date.substring(0, 7);
+                monthMap[ym] = (monthMap[ym] || 0) + r.hours;
+            });
+            const sortedMonths = Object.keys(monthMap).sort();
+
+            if (monthlyChartInstance) monthlyChartInstance.destroy();
+            monthlyChartInstance = new Chart(document.getElementById('monthlyChart'), {
+                type: 'bar',
+                data: {
+                    labels: sortedMonths,
+                    datasets: [{
+                        label: 'Total Jam Training',
+                        data: sortedMonths.map(m => monthMap[m]),
+                        backgroundColor: '#2563EB',
+                        borderRadius: 6
+                    }]
+                },
+                options: { responsive: true, plugins: { legend: { display: false } } }
+            });
+
+            // Category Distribution
+            const catMap = {};
+            data.forEach(r => {
+                catMap[r.category] = (catMap[r.category] || 0) + r.hours;
+            });
+
+            if (categoryChartInstance) categoryChartInstance.destroy();
+            categoryChartInstance = new Chart(document.getElementById('categoryChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(catMap),
+                    datasets: [{
+                        data: Object.values(catMap),
+                        backgroundColor: ['#0F172A', '#2563EB', '#10B981', '#F59E0B']
+                    }]
+                },
+                options: { responsive: true }
+            });
+        }
+
+        // Export & Backup
+        function exportToCSV() {
+            const data = getFilteredRecords();
+            if (data.length === 0) return alert('Tidak ada data untuk di-export.');
+
+            const headers = ['Tanggal', 'Nama Karyawan', 'Departemen', 'Kategori', 'Judul Training', 'Durasi (Jam)', 'Skor', 'Status'];
+            const rows = data.map(r => [
+                r.date, `"${r.employee}"`, `"${r.dept}"`, `"${r.category}"`, `"${r.title}"`, r.hours, r.score ?? '', `"${r.status}"`
+            ]);
+
+            const csvContent = "data:text/csv;charset=utf-8," + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", `Rekap_Training_${currentPeriod}_${new Date().toISOString().slice(0,10)}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        function backupJSON() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(records, null, 2));
+            const link = document.createElement('a');
+            link.setAttribute("href", dataStr);
+            link.setAttribute("download", `Backup_Training_${new Date().toISOString().slice(0,10)}.json`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        function restoreJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const imported = JSON.parse(e.target.result);
+                    if (Array.isArray(imported)) {
+                        records = imported;
+                        saveData();
+                        renderAll();
+                        alert('Data berhasil di-restore!');
+                    }
+                } catch (err) {
+                    alert('Format file JSON tidak valid.');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        // Sample Data Generator
+        function loadSampleData() {
+            const today = new Date().toISOString().slice(0, 10);
+            const samples = [
+                { id: Date.now() + 1, date: today, employee: 'Andi Wijaya', dept: 'Production', category: 'Technical / Hard Skill', title: 'Kaizen & 5R Implementation', hours: 4, score: 90, status: 'Lulus / Selesai' },
+                { id: Date.now() + 2, date: today, employee: 'Siti Rahmawati', dept: 'Quality Control', category: 'Mandatory / HSE / ISO', title: 'ISO 9001 & GMP Awareness', hours: 3, score: 88, status: 'Lulus / Selesai' },
+                { id: Date.now() + 3, date: today, employee: 'Andi Wijaya', dept: 'Production', category: 'Soft Skill / Leadership', title: 'Effective Communication & Problem Solving', hours: 2.5, score: 85, status: 'Lulus / Selesai' },
+                { id: Date.now() + 4, date: '2026-11-15', employee: 'Budi Santoso', dept: 'Warehouse', category: 'Technical / Hard Skill', title: 'Kaizen & 5R Implementation', hours: 4, score: 78, status: 'Lulus / Selesai' }
+            ];
+            records = [...samples, ...records];
+            saveData();
+            renderAll();
+        }
+    </script>
+</body>
+</html>
